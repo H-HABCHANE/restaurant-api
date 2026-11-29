@@ -35,6 +35,9 @@ métriques Prometheus, contrôle de santé, intégration continue, puis déploie
 - **La sécurité par défaut** : conteneur non-root à UID numérique, système de fichiers en lecture seule, aucune
   capacité Linux, secrets hors de Git, SSH limité à une adresse, supervision jamais exposée, identifiants AWS
   temporaires.
+- **Un pipeline Jenkins avec scan de sécurité** (`Jenkinsfile`) : lint et tests, image étiquetée par build et
+  commit, conteneur testé comme un client (y compris « pas en root »), puis scan Trivy de l'image avec une porte de
+  sécurité qui bloque toute faille CRITICAL corrigeable.
 
 ### Problèmes rencontrés et résolus
 
@@ -179,6 +182,31 @@ Points d'attention traités dans le playbook :
 - conteneurs recréés quand une configuration change (un fichier monté seul n'est pas relu après remplacement) ;
 - vérification finale de `/health` depuis le serveur ; second passage sans aucun changement.
 
+## Pipeline Jenkins et scan de sécurité
+
+Le même contrôle qualité que la CI GitHub Actions tourne aussi sur un Jenkins auto-hébergé (comme dans les
+environnements où le code ne sort pas des locaux), avec en plus un **scan de vulnérabilités de l'image**.
+
+```
+Checkout → Qualité (ruff, pytest) → Build de l'image → Test du conteneur → Scan de sécurité (Trivy) → nettoyage
+```
+
+| Étape | Contrôle |
+|---|---|
+| Qualité | `ruff` et `pytest` dans un conteneur `python:3.14-slim` |
+| Build | image `restaurant-api:build-N`, commit Git en étiquette (`git-commit`) : traçabilité |
+| Test du conteneur | état `healthy`, `/health`, `/plats`, 404, `/metrics`, et UID différent de 0 (pas en root) |
+| Scan Trivy | rapport HIGH et CRITICAL archivé avec le build ; **le build échoue s'il reste une faille CRITICAL qui a un correctif** (`--ignore-unfixed --exit-code 1`) |
+| Après le build | conteneur de test supprimé, même en cas d'échec |
+
+Résultat du premier scan : 0 faille CRITICAL ; 62 failles HIGH, dont 57 dans le système Debian de l'image de base et
+5 dans des paquets Python. Les failles viennent donc surtout de l'image de base, pas du code de l'application.
+
+Jenkins lui-même tourne dans Docker : image officielle + client `docker`, plugins installés « as code » par
+`jenkins-plugin-cli` (liste versionnée), utilisateur non-root ajouté au seul groupe du socket Docker. Monter ce socket
+donne l'équivalent d'un accès root à la machine : acceptable sur un poste de test, à remplacer en production par des
+agents isolés.
+
 ## Structure
 
 ```
@@ -188,6 +216,7 @@ requirements.txt       dépendances d'exécution, versions épinglées
 requirements-dev.txt   + outils de développement (pytest, httpx2, ruff)
 pyproject.toml         réglages de ruff et pytest
 Dockerfile             image multi-étapes, utilisateur sans privilèges, HEALTHCHECK
+Jenkinsfile            pipeline Jenkins : qualité → image → test du conteneur → scan Trivy (porte CRITICAL)
 .github/workflows/     CI : qualité (ruff, pytest) → image → publication sur Docker Hub (tag = SHA)
 k8s/                   manifestes Kubernetes : namespace, Deployment, Service
 infra/terraform/       serveur AWS (réseau, sécurité, instance) et inventaire Ansible généré
@@ -202,5 +231,7 @@ deploy/                pile Docker Compose : API, Prometheus, alertes, Grafana (
 - [x] Déploiement Kubernetes (Minikube) : 3 replicas, Service, probes, mise à jour et retour arrière
 - [x] Infrastructure as Code : Terraform (serveur) + Ansible (configuration)
 - [x] Supervision : Prometheus, Grafana, alertes
-- [ ] Pistes : HTTPS (reverse proxy et certificat), Alertmanager vers une messagerie, déploiement continu depuis la CI,
+- [x] Pipeline Jenkins avec scan de vulnérabilités de l'image (Trivy) et porte de sécurité
+- [ ] Pistes : réduire les failles HIGH (mise à jour des dépendances, image de base plus petite), analyse du code
+  (SonarQube), HTTPS (reverse proxy et certificat), Alertmanager vers une messagerie, déploiement continu depuis la CI,
   state Terraform distant (S3 avec verrouillage)
