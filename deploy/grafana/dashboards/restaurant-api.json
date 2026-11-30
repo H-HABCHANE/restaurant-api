@@ -1,6 +1,6 @@
 {
   "uid": "restaurant-api",
-  "title": "restaurant-api : signaux d'or",
+  "title": "restaurant-api : signaux d'or et modèle",
   "tags": [
     "restaurant",
     "api"
@@ -291,6 +291,135 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Modèle : commandes en cours reçues (moyenne) vs entraînement",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(entree_commandes_en_cours_sum[2m])) / sum(rate(entree_commandes_en_cours_count[2m]))",
+          "legendFormat": "reçues (production)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "vector(12.4)",
+          "legendFormat": "entraînement",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Modèle : part des entrées hors plage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(entree_hors_plage_total[2m])) or vector(0)) / sum(rate(entree_commandes_en_cours_count[2m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Modèle : MAE en production (vérité terrain)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(erreur_absolue_minutes_sum[2m])) / sum(rate(erreur_absolue_minutes_count[2m]))",
+          "legendFormat": "MAE production",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "vector(2.5)",
+          "legendFormat": "seuil d'alerte",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 2
+        },
+        "overrides": []
+      }
     }
   ]
 }

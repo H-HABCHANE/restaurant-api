@@ -40,6 +40,16 @@ class Prediction(BaseModel):
     version_modele: int
 
 
+class AttenteReelle(Commande):
+    """Vérité terrain envoyée après le repas : la commande et l'attente vraiment constatée."""
+
+    attente_reelle_minutes: float = Field(gt=0, le=240)
+
+
+# Plage vue à l'entraînement (ml/generer_donnees.py) : au-delà, le modèle extrapole
+PLAGE_ENTRAINEMENT = {"nb_plats": (1, 8), "commandes_en_cours": (0, 25)}
+
+
 # Métriques exposées sur /metrics (les « compteurs au mur » que Prometheus vient lire)
 REQUETES = Counter(
     "http_requests_total",
@@ -51,6 +61,31 @@ DUREE = Histogram(
     "Durée de traitement des requêtes HTTP",
     ["route"],
 )
+
+
+# Surveillance du modèle. Niveau 1 : les entrées (visible tout de suite).
+PREDICTIONS = Counter("predictions_total", "Prédictions servies", ["version"])
+ENTREE_COMMANDES = Histogram(
+    "entree_commandes_en_cours",
+    "Commandes en cours reçues en entrée du modèle (à comparer à l'entraînement : moyenne ≈ 12,4)",
+    buckets=(0, 5, 10, 15, 20, 25, 30, 35, 40, 60, 100),
+)
+ENTREE_HORS_PLAGE = Counter(
+    "entree_hors_plage_total", "Entrées hors de la plage d'entraînement : le modèle extrapole", ["champ"]
+)
+PREDICTION_ATTENTE = Histogram(
+    "prediction_attente_minutes", "Attentes prédites", buckets=(10, 15, 20, 25, 30, 35, 40, 50, 60, 80)
+)
+# Niveau 2 : la performance réelle (en différé, quand l'attente constatée arrive)
+ERREUR_ABSOLUE = Histogram(
+    "erreur_absolue_minutes",
+    "Erreur |prédiction - attente réelle| : la MAE en production = somme / nombre",
+    buckets=(0.5, 1, 1.5, 2, 3, 4, 5, 7.5, 10, 15),
+)
+
+
+def predire(commande: Commande) -> float:
+    return float(MODELE.predict(pd.DataFrame([commande.model_dump()]))[0])
 
 
 @app.middleware("http")
@@ -94,9 +129,30 @@ def metriques():
 @app.post("/predire-attente", response_model=Prediction)
 def predire_attente(commande: Commande):
     """Temps d'attente moyen prévu (en minutes) pour une commande."""
-    entree = pd.DataFrame([commande.model_dump()])
-    attente = float(MODELE.predict(entree)[0])
+    attente = predire(commande)
+
+    PREDICTIONS.labels(str(INFO_MODELE["version"])).inc()
+    ENTREE_COMMANDES.observe(commande.commandes_en_cours)
+    for champ, (minimum, maximum) in PLAGE_ENTRAINEMENT.items():
+        if not minimum <= getattr(commande, champ) <= maximum:
+            ENTREE_HORS_PLAGE.labels(champ).inc()
+    PREDICTION_ATTENTE.observe(attente)
+
     return {"attente_minutes": round(attente, 1), "version_modele": INFO_MODELE["version"]}
+
+
+@app.post("/attente-reelle")
+def attente_reelle(retour: AttenteReelle):
+    """Reçoit l'attente vraiment constatée et mesure l'erreur du modèle sur cette commande."""
+    commande = Commande(**retour.model_dump(exclude={"attente_reelle_minutes"}))
+    attente_predite = predire(commande)
+    erreur = abs(attente_predite - retour.attente_reelle_minutes)
+    ERREUR_ABSOLUE.observe(erreur)
+    return {
+        "attente_predite": round(attente_predite, 1),
+        "attente_reelle": retour.attente_reelle_minutes,
+        "erreur_minutes": round(erreur, 1),
+    }
 
 
 @app.get("/modele")
