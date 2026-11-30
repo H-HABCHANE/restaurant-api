@@ -12,6 +12,8 @@ RUN useradd --create-home --uid 10001 appli
 COPY --from=construction /opt/venv /opt/venv
 WORKDIR /app
 COPY app/ ./app/
+# Le modèle validé (exporté du registre MLflow) voyage dans l'image : une image = un modèle, toujours le même
+COPY modele/ ./modele/
 USER 10001:10001
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \

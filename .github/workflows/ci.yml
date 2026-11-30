@@ -70,6 +70,10 @@ jobs:
           curl -fsS localhost:8000/plats | grep -q Couscous
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/plats/99)" = "404"
           curl -fsS localhost:8000/metrics | grep -q http_requests_total
+          # Le modèle est bien dans l'image et répond
+          curl -fsS -X POST localhost:8000/predire-attente -H 'Content-Type: application/json' \
+            -d '{"heure": 20, "jour": "samedi", "nb_plats": 4, "commandes_en_cours": 12}' | grep -q attente_minutes
+          curl -fsS localhost:8000/modele | grep -q '"alias": *"production"'
           docker exec api id -u | grep -qv '^0$'   # l'appli ne doit pas tourner en root
 
   # 3. Publier l'image, seulement après fusion sur main
