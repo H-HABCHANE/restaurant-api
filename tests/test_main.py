@@ -77,3 +77,19 @@ def test_fiche_du_modele():
     fiche = reponse.json()
     assert fiche["alias"] == "production"
     assert fiche["git_modifie"] == "False"
+
+
+def test_attente_reelle_mesure_l_erreur():
+    reponse = client.post("/attente-reelle", json={**SAMEDI_SOIR, "attente_reelle_minutes": 35.0})
+    assert reponse.status_code == 200
+    corps = reponse.json()
+    # prédiction ≈ 31,6 → erreur ≈ 3,4 min
+    assert abs(corps["erreur_minutes"] - 3.4) < 1.0
+    assert "erreur_absolue_minutes_count" in client.get("/metrics").text
+
+
+def test_entree_hors_plage_comptee():
+    client.post("/predire-attente", json={**SAMEDI_SOIR, "commandes_en_cours": 30})
+    texte = client.get("/metrics").text
+    assert 'entree_hors_plage_total{champ="commandes_en_cours"}' in texte
+    assert "entree_commandes_en_cours_bucket" in texte

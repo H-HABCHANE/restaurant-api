@@ -29,3 +29,38 @@ groups:
           severity: warning
         annotations:
           summary: "Latence p95 de {{ $value | humanizeDuration }} (seuil : 500 ms)"
+
+  # Surveillance du modèle : le monde change sans que le code ni le modèle changent.
+  # Fenêtres courtes (2 min) pour la démonstration ; en vrai service, plutôt 30 min à 1 h.
+  - name: modele-attente
+    rules:
+      - alert: DeriveDesEntrees
+        # moyenne des commandes en cours reçues ; à l'entraînement : ≈ 12,4 (écart-type ≈ 7,5)
+        expr: |
+          sum(rate(entree_commandes_en_cours_sum[2m])) / sum(rate(entree_commandes_en_cours_count[2m])) > 18
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dérive des données : {{ $value | printf \"%.1f\" }} commandes en cours en moyenne (entraînement : 12,4)"
+
+      - alert: EntreesHorsPlage
+        # part des commandes où le modèle extrapole (hors de la plage vue à l'entraînement)
+        expr: |
+          (sum(rate(entree_hors_plage_total[2m])) or vector(0))
+            / sum(rate(entree_commandes_en_cours_count[2m])) > 0.10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanizePercentage }} des commandes sont hors de la plage d'entraînement"
+
+      - alert: ErreurModeleElevee
+        # MAE en production, mesurée avec la vérité terrain ; à l'entraînement : ≈ 1,5 min
+        expr: |
+          sum(rate(erreur_absolue_minutes_sum[2m])) / sum(rate(erreur_absolue_minutes_count[2m])) > 2.5
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dérive du concept : MAE en production de {{ $value | printf \"%.1f\" }} min (seuil : 2,5)"
