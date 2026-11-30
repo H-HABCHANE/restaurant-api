@@ -1,0 +1,36 @@
+artifact_path: mlflow-artifacts:/1/models/m-11b2200088474f81b50505f4063c5062/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.14.4
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types: null
+is_signature_from_type_hint: false
+mlflow_version: 3.18.0
+model_id: m-11b2200088474f81b50505f4063c5062
+model_size_bytes: 81943
+model_uuid: m-11b2200088474f81b50505f4063c5062
+prompts: null
+run_id: 6e7bb12c0e9c4c43bb7b2a3502806f28
+saved_input_example_info:
+  artifact_path: input_example.json
+  pandas_orient: split
+  serving_input_path: serving_input_example.json
+  type: dataframe
+signature:
+  inputs: '[{"type": "long", "name": "heure", "required": true}, {"type": "string",
+    "name": "jour", "required": true}, {"type": "long", "name": "nb_plats", "required":
+    true}, {"type": "long", "name": "commandes_en_cours", "required": true}]'
+  outputs: '[{"type": "double", "required": true}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-11-30 12:06:17.888786'

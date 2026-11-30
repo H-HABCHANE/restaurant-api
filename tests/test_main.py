@@ -35,3 +35,45 @@ def test_metrics_compte_les_requetes():
     # le label route garde le modèle, pas l'identifiant réel
     assert 'route="/plats/{plat_id}"' in texte
     assert 'route="/plats/2"' not in texte
+
+
+SAMEDI_SOIR = {"heure": 20, "jour": "samedi", "nb_plats": 4, "commandes_en_cours": 12}
+
+
+def test_prediction_proche_de_la_vraie_loi():
+    reponse = client.post("/predire-attente", json=SAMEDI_SOIR)
+    assert reponse.status_code == 200
+    corps = reponse.json()
+    # vraie loi sans bruit : 8 + 1,5 × 4 + 0,8 × 12 + 5 (coup de feu) + 3 (samedi) = 31,6
+    assert abs(corps["attente_minutes"] - 31.6) < 1.0
+    assert corps["version_modele"] >= 1
+
+
+def test_coup_de_feu_allonge_l_attente():
+    calme = client.post("/predire-attente", json={**SAMEDI_SOIR, "heure": 16}).json()["attente_minutes"]
+    rush = client.post("/predire-attente", json=SAMEDI_SOIR).json()["attente_minutes"]
+    assert rush > calme
+
+
+def test_jour_inconnu_refuse():
+    reponse = client.post("/predire-attente", json={**SAMEDI_SOIR, "jour": "Samedi"})
+    assert reponse.status_code == 422
+
+
+def test_heure_hors_service_refusee():
+    reponse = client.post("/predire-attente", json={**SAMEDI_SOIR, "heure": 3})
+    assert reponse.status_code == 422
+
+
+def test_champ_manquant_refuse():
+    incomplet = {cle: valeur for cle, valeur in SAMEDI_SOIR.items() if cle != "nb_plats"}
+    reponse = client.post("/predire-attente", json=incomplet)
+    assert reponse.status_code == 422
+
+
+def test_fiche_du_modele():
+    reponse = client.get("/modele")
+    assert reponse.status_code == 200
+    fiche = reponse.json()
+    assert fiche["alias"] == "production"
+    assert fiche["git_modifie"] == "False"

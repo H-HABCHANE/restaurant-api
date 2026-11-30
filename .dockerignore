@@ -5,3 +5,7 @@ __pycache__/
 .ruff_cache/
 tests/
 *.md
+# Outils et données d'entraînement : inutiles pour servir le modèle
+data/
+ml/
+.dvc/
