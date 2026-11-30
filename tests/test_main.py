@@ -1,6 +1,7 @@
+import pandas as pd
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import INFO_MODELE, MODELE, app
 
 client = TestClient(app)
 
@@ -40,13 +41,16 @@ def test_metrics_compte_les_requetes():
 SAMEDI_SOIR = {"heure": 20, "jour": "samedi", "nb_plats": 4, "commandes_en_cours": 12}
 
 
-def test_prediction_proche_de_la_vraie_loi():
+def test_prediction_egale_au_modele():
+    # Les tests vérifient la tuyauterie de l'API, quelle que soit la version du modèle.
+    # La qualité du modèle, elle, est jugée par ml/porte_qualite.py.
     reponse = client.post("/predire-attente", json=SAMEDI_SOIR)
     assert reponse.status_code == 200
     corps = reponse.json()
-    # vraie loi sans bruit : 8 + 1,5 × 4 + 0,8 × 12 + 5 (coup de feu) + 3 (samedi) = 31,6
-    assert abs(corps["attente_minutes"] - 31.6) < 1.0
-    assert corps["version_modele"] >= 1
+    attendu = float(MODELE.predict(pd.DataFrame([SAMEDI_SOIR]))[0])
+    assert corps["attente_minutes"] == round(attendu, 1)
+    assert 10 < corps["attente_minutes"] < 80  # ordre de grandeur plausible
+    assert corps["version_modele"] == INFO_MODELE["version"]
 
 
 def test_coup_de_feu_allonge_l_attente():
@@ -83,8 +87,8 @@ def test_attente_reelle_mesure_l_erreur():
     reponse = client.post("/attente-reelle", json={**SAMEDI_SOIR, "attente_reelle_minutes": 35.0})
     assert reponse.status_code == 200
     corps = reponse.json()
-    # prédiction ≈ 31,6 → erreur ≈ 3,4 min
-    assert abs(corps["erreur_minutes"] - 3.4) < 1.0
+    # erreur = |prédiction - réalité|, quelle que soit la prédiction du modèle en service
+    assert abs(corps["erreur_minutes"] - abs(corps["attente_predite"] - 35.0)) <= 0.1
     assert "erreur_absolue_minutes_count" in client.get("/metrics").text
 
 
