@@ -1,1 +1,1 @@
-{"columns": ["heure", "jour", "nb_plats", "commandes_en_cours"], "data": [[14, "dimanche", 1, 10], [15, "samedi", 8, 14], [15, "mardi", 7, 18]]}
+{"columns": ["heure", "jour", "nb_plats", "commandes_en_cours"], "data": [[14, "dimanche", 1, 20], [15, "samedi", 8, 24], [15, "mardi", 7, 28]]}
