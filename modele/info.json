@@ -1,16 +1,15 @@
 {
   "nom": "restaurant-attente",
   "alias": "production",
-  "version": 1,
-  "run_id": "6e7bb12c0e9c4c43bb7b2a3502806f28",
-  "git_commit": "908c339bebe3e87a922cb77ab0cc25f3b2d0d872",
+  "version": 2,
+  "run_id": "005560f94fe240a48e1cc66002708f69",
+  "git_commit": "d7219bc7ce498dca9fd7d395a479910e7631f583",
   "git_modifie": "False",
-  "donnees_md5": "705e8ff05adcf0c0ce1c702eb3cb2bb9",
+  "donnees_md5": "ae53772e2ba98420ab6636b70412f84b",
   "modele": "lineaire_onehot",
   "metriques": {
     "mae": 1.463,
-    "rmse": 1.7,
-    "r2": 0.951,
-    "mae_train": 1.495
+    "mae_train": 1.495,
+    "mae_production_memes_donnees": 9.022
   }
 }
