@@ -78,7 +78,7 @@ prévue en minutes, avec la version du modèle qui a répondu.
 |---|---|---|
 | Données | script déterministe (graine fixe) + **DVC** | données reproductibles ; Git ne garde que l'étiquette (md5), le fichier va dans le stockage DVC |
 | Entraînement | scikit-learn + **MLflow** | chaque essai garde ses paramètres, métriques, commit Git, md5 des données et le modèle |
-| Registre | **MLflow Model Registry** | versions numérotées, alias `production` ; l'API demande l'alias, jamais un numéro |
+| Registre | **MLflow Model Registry** | versions numérotées, alias `production` ; l'export demande l'alias, jamais un numéro, et le modèle arrive en service par PR puis image |
 | Service | FastAPI + skops | le modèle validé est copié dans l'image (une image = un modèle) ; entrées validées (422 sinon) ; MLflow absent de l'image |
 | Porte qualité | `ml/porte_qualite.py` en CI | refuse un modèle dont la fiche n'est pas conforme ou ment, ou dont la MAE dépasse 1,6 min sur un jeu de référence jamais vu |
 | Surveillance | Prometheus + Grafana | distribution des entrées, part hors plage d'entraînement, MAE réelle grâce à la vérité terrain (`POST /attente-reelle`) |
