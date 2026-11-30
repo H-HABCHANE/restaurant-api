@@ -38,6 +38,10 @@ jobs:
       - name: Tests (pytest)
         run: python -m pytest -v
 
+      # Le goûteur : refuse un modèle commité non conforme ou pas assez bon (MAE de référence > 1,6 min)
+      - name: Porte qualité du modèle
+        run: python ml/porte_qualite.py --seuil 1.6
+
   # 2. L'image démarre-t-elle et répond-elle comme un vrai service ?
   image:
     needs: qualite
