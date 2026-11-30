@@ -3,6 +3,10 @@
 API web d'un restaurant (la carte des plats), construite comme un service de production : tests automatisés,
 métriques Prometheus, contrôle de santé, intégration continue, puis déploiement sur Kubernetes et sur le cloud.
 
+Elle sert aussi un **modèle de machine learning qui prédit le temps d'attente d'une commande**, avec tout son cycle
+de vie MLOps : données versionnées (DVC), essais suivis et registre de modèles (MLflow), porte qualité du modèle en
+CI, surveillance de la dérive en production (Prometheus, Grafana) et réentraînement contrôlé.
+
 > Projet final d'un programme DevOps / Cloud. Les labs d'apprentissage sont dans
 > [devops-infra-labs](https://github.com/H-HABCHANE/devops-infra-labs).
 
@@ -38,6 +42,9 @@ métriques Prometheus, contrôle de santé, intégration continue, puis déploie
 - **Un pipeline Jenkins avec scan de sécurité** (`Jenkinsfile`) : lint et tests, image étiquetée par build et
   commit, conteneur testé comme un client (y compris « pas en root »), puis scan Trivy de l'image avec une porte de
   sécurité qui bloque toute faille CRITICAL corrigeable.
+- **Le cycle de vie d'un modèle (MLOps)** : données versionnées, essais traçables jusqu'au commit et aux données,
+  registre avec alias, porte qualité du modèle en CI, dérive détectée en production et réentraînement contrôlé
+  (MAE ramenée de 9,1 à 1,5 min après une dérive simulée).
 
 ### Problèmes rencontrés et résolus
 
@@ -48,6 +55,87 @@ métriques Prometheus, contrôle de santé, intégration continue, puis déploie
 | version inexistante déployée | faute de frappe dans le tag | un seul pod touché, `rollout undo` |
 | conflit de noms de conteneurs | `container_name` fixe, déjà utilisé ailleurs | noms préfixés par le projet Compose |
 | risque de surplus facturé sur le CPU | t3 en mode `unlimited` par défaut, repéré en relisant le plan de destruction | `cpu_credits = "standard"` |
+| modèle Random Forest refusé à l'enregistrement | MLflow enregistre au format skops (pas pickle) et refuse les types non audités (`Tree`) | type déclaré de confiance, seulement pour un modèle entraîné par nous |
+| un bon modèle (v2) refusé par la porte qualité | la porte jugeait tous les modèles sur les données d'avant la dérive | le monde d'entraînement est retrouvé par le md5 des données ; une fiche qui ment reste refusée |
+| CI rouge sur la PR du modèle v2 | deux tests codaient en dur les prédictions de la v1 | les tests vérifient l'API (réponse = modèle), la qualité reste le rôle de la porte |
+
+## Partie MLOps : prédire le temps d'attente
+
+`POST /predire-attente` reçoit une commande (`heure`, `jour`, `nb_plats`, `commandes_en_cours`) et renvoie l'attente
+prévue en minutes, avec la version du modèle qui a répondu.
+
+```
+ données (DVC) ──► entraînement suivi (MLflow) ──► registre : restaurant-attente @production
+                                                        │ export dans modele/ + fiche info.json
+                                                        ▼
+   PR ──► CI : tests + porte qualité du modèle ──► image Docker (API + modèle) ──► service
+                                                                                    │
+   réentraînement ◄── alerte (MAE en production) ◄── surveillance de la dérive ◄────┘
+   (promu seulement s'il bat le modèle en service, puis nouvelle PR)
+```
+
+| Étape | Outil | Ce qui est démontré |
+|---|---|---|
+| Données | script déterministe (graine fixe) + **DVC** | données reproductibles ; Git ne garde que l'étiquette (md5), le fichier va dans le stockage DVC |
+| Entraînement | scikit-learn + **MLflow** | chaque essai garde ses paramètres, métriques, commit Git, md5 des données et le modèle |
+| Registre | **MLflow Model Registry** | versions numérotées, alias `production` ; l'export demande l'alias, jamais un numéro, et le modèle arrive en service par PR puis image |
+| Service | FastAPI + skops | le modèle validé est copié dans l'image (une image = un modèle) ; entrées validées (422 sinon) ; MLflow absent de l'image |
+| Porte qualité | `ml/porte_qualite.py` en CI | refuse un modèle dont la fiche n'est pas conforme ou ment, ou dont la MAE dépasse 1,6 min sur un jeu de référence jamais vu |
+| Surveillance | Prometheus + Grafana | distribution des entrées, part hors plage d'entraînement, MAE réelle grâce à la vérité terrain (`POST /attente-reelle`) |
+| Réentraînement | `ml/reentrainer.py` | contrôle des données, candidat contre production sur les mêmes commandes récentes, promotion seulement si meilleur |
+
+> Les données sont **synthétiques** (`ml/generer_donnees.py`) : la « vraie loi » est connue, ce qui permet de vérifier
+> que chaque résultat est juste, et de simuler une dérive à volonté (`--rush`).
+
+### Résultats
+
+Choix du modèle (1000 commandes de test, plancher théorique de la MAE : 1,5 min, dû au bruit) :
+
+| Modèle | MAE test | MAE entraînement | Diagnostic |
+|---|---|---|---|
+| régression linéaire, heure brute | 2,36 | 2,35 | sous-apprentissage : une droite ne capte pas les coups de feu |
+| **régression linéaire, heure et jour en one-hot** | **1,46** | 1,50 | retenu : même forme que la loi réelle, léger, explicable |
+| Random Forest (profondeur illimitée) | 1,70 | 0,73 | surapprentissage : apprend le bruit par cœur |
+
+Dérive simulée en production (la cuisine devient plus lente pendant un rush durable) :
+
+| Situation | MAE en production | Alertes |
+|---|---|---|
+| service normal, modèle v1 | 1,49 | aucune |
+| rush, modèle v1 | **9,08** | dérive des entrées, entrées hors plage, **erreur du modèle (critique)** |
+| rush, modèle v2 réentraîné | **1,46** | erreur du modèle éteinte |
+
+Pendant le rush, l'API reste en parfaite santé (signaux d'or au vert) alors que le modèle se trompe de 9 minutes :
+seule la surveillance du modèle le voit.
+
+![Alertes du modèle en rouge, alertes de l'API au vert](docs/alertes-derive.png)
+
+### Reproduire
+
+```bash
+.venv/bin/pip install -r requirements-ml.txt                  # outils ML (pas dans l'image de l'API)
+docker run -d --name mlflow -p 127.0.0.1:5000:5000 -v mlflow_donnees:/mlflow ghcr.io/mlflow/mlflow:v3.18.0 \
+  mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db \
+  --artifacts-destination /mlflow/artifacts
+.venv/bin/python ml/generer_donnees.py                         # données (graine 42) ; --rush pour la dérive
+.venv/bin/python ml/entrainer.py --modele lineaire_onehot      # essai noté dans MLflow (localhost:5000)
+# enregistrer l'essai dans le registre (restaurant-attente) et poser l'alias production, puis :
+.venv/bin/python ml/exporter_modele.py                         # @production → modele/ + info.json
+.venv/bin/python ml/porte_qualite.py                           # les contrôles de la CI, en local
+.venv/bin/python ml/simuler_trafic.py --mode rush              # trafic simulé contre l'API (pile deploy/)
+.venv/bin/python ml/reentrainer.py                             # candidat contre production, promotion si meilleur
+```
+
+### Limites et pistes
+
+- Les **références de dérive** (moyenne 12,4, plage 0-25) sont écrites en dur : après le passage à la v2, les alertes
+  sur les entrées sonnent encore à tort. Elles devraient voyager avec le modèle (statistiques des données
+  d'entraînement dans `info.json`, exposées par l'API).
+- Le modèle est commité dans `modele/` (84 Ko) car la CI ne peut pas joindre le MLflow local ; en équipe : stockage
+  DVC et artefacts MLflow sur S3, identifiants IAM pour la CI.
+- L'image passe de 223 Mo à 706 Mo (numpy, scipy, pandas, scikit-learn) ; piste : export ONNX et `onnxruntime`.
+- Le choix entre modèles s'est fait sur le jeu de test ; une validation croisée sur l'entraînement serait plus
+  rigoureuse (le jeu de référence de la porte qualité, lui, n'a jamais servi à choisir).
 
 ## Fonctionnalités
 
@@ -57,12 +145,18 @@ métriques Prometheus, contrôle de santé, intégration continue, puis déploie
 | `GET /plats` | la carte |
 | `GET /plats/{id}` | un plat, ou `404` s'il n'existe pas |
 | `GET /metrics` | métriques au format Prometheus |
+| `POST /predire-attente` | attente prévue (minutes) et version du modèle ; `422` si une entrée sort du contrat |
+| `POST /attente-reelle` | vérité terrain : l'attente constatée, pour mesurer l'erreur réelle du modèle |
+| `GET /modele` | fiche du modèle servi : version, essai MLflow, commit, empreinte des données, métriques |
 | `GET /docs` | documentation interactive générée par FastAPI |
 
 ### Métriques exposées
 
 - `http_requests_total{methode, route, code}` (counter) : trafic et taux d'erreurs.
 - `http_request_duration_seconds{route}` (histogram) : latence.
+- `entree_commandes_en_cours` (histogram), `entree_hors_plage_total{champ}` (counter) : dérive des entrées.
+- `prediction_attente_minutes` (histogram), `predictions_total{version}` (counter) : sorties du modèle.
+- `erreur_absolue_minutes` (histogram) : erreur réelle ; MAE en production = `rate(_sum) / rate(_count)`.
 
 Le label `route` contient le **modèle** de route (`/plats/{plat_id}`) et non l'URL réelle (`/plats/1`, `/plats/2`…),
 pour éviter l'explosion du nombre de séries dans Prometheus. Un test vérifie ce comportement.
@@ -222,6 +316,10 @@ k8s/                   manifestes Kubernetes : namespace, Deployment, Service
 infra/terraform/       serveur AWS (réseau, sécurité, instance) et inventaire Ansible généré
 infra/ansible/         installation de Docker et lancement de la pile sur le serveur
 deploy/                pile Docker Compose : API, Prometheus, alertes, Grafana (tableau de bord en JSON)
+ml/                    génération des données, entraînement, export, porte qualité, simulation, réentraînement
+modele/                modèle @production exporté du registre MLflow + info.json (traçabilité)
+data/*.dvc             étiquettes DVC des données (les CSV restent hors de Git)
+requirements-ml.txt    outils ML (numpy, pandas, scikit-learn, MLflow, DVC), hors de l'image
 ```
 
 ## Feuille de route
@@ -232,6 +330,9 @@ deploy/                pile Docker Compose : API, Prometheus, alertes, Grafana (
 - [x] Infrastructure as Code : Terraform (serveur) + Ansible (configuration)
 - [x] Supervision : Prometheus, Grafana, alertes
 - [x] Pipeline Jenkins avec scan de vulnérabilités de l'image (Trivy) et porte de sécurité
+- [x] MLOps : données DVC, essais et registre MLflow, modèle servi par l'API, porte qualité du modèle en CI
+- [x] Surveillance de la dérive (entrées et MAE réelle) et réentraînement avec promotion contrôlée
 - [ ] Pistes : réduire les failles HIGH (mise à jour des dépendances, image de base plus petite), analyse du code
   (SonarQube), HTTPS (reverse proxy et certificat), Alertmanager vers une messagerie, déploiement continu depuis la CI,
-  state Terraform distant (S3 avec verrouillage)
+  state Terraform distant (S3 avec verrouillage), références de dérive portées par le modèle, stockage DVC et
+  MLflow sur S3
