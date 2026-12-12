@@ -1,0 +1,64 @@
+# Valeurs par défaut, identiques aux manifestes de k8s/.
+# Changer une valeur à l'installation : helm upgrade --install ... --set image.tag=<SHA>
+
+replicaCount: 3                  # une copie peut tomber sans coupure
+
+image:
+  repository: hhabchane/restaurant-api
+  tag: ""                        # vide = appVersion du chart ; toujours un SHA, jamais « latest »
+  pullPolicy: IfNotPresent
+
+# Mise à jour progressive : jamais moins de replicaCount pods prêts
+rollingUpdate:
+  maxUnavailable: 0
+  maxSurge: 1
+
+service:
+  type: ClusterIP                # interne au cluster ; accès par port-forward
+  port: 80
+
+containerPort: 8000
+
+# À l'arrêt d'un pod, Kubernetes le retire du Service et lui envoie SIGTERM EN MÊME TEMPS :
+# quelques requêtes arrivent encore sur un pod qui s'arrête (mesuré : 4 échecs sur 600).
+# Le pod attend donc quelques secondes avant de s'arrêter, le temps que le Service l'oublie.
+preStopSleepSeconds: 5
+terminationGracePeriodSeconds: 30
+
+# Mesuré : ~160 Mi une fois le modèle ML chargé (128 Mi des anciens manifestes => OOMKilled)
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    cpu: 250m
+    memory: 384Mi
+
+# Conteneur non-root à UID numérique (sinon Kubernetes refuse le pod avec runAsNonRoot)
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+probes:
+  path: /health
+  startup:                       # jusqu'à 30 x 2 s = 60 s pour démarrer
+    periodSeconds: 2
+    failureThreshold: 30
+  readiness:
+    initialDelaySeconds: 2
+    periodSeconds: 5
+  liveness:
+    periodSeconds: 10
+    failureThreshold: 3
+
+# Annotations lues par Prometheus pour collecter /metrics
+metrics:
+  enabled: true
+  path: /metrics
