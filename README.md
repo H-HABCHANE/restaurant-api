@@ -215,6 +215,39 @@ Scénarios testés :
   (`maxUnavailable: 0`) ; `rollout undo` rétablit la version précédente en quelques secondes, puis la correction passe
   par Git, qui reste la source de vérité.
 
+### Déployer avec Helm
+
+Le chart `helm/restaurant-api` reprend les réglages de `k8s/` et les rend configurables par environnement :
+une seule commande installe ou met à jour, Helm garde l'historique des versions et revient en arrière.
+
+```bash
+helm upgrade --install restaurant-api helm/restaurant-api -n restaurant-helm --create-namespace \
+  --set image.tag=<SHA du commit> --wait                  # installer ou mettre à jour
+helm test restaurant-api -n restaurant-helm                # un pod client appelle /health via le Service
+helm history restaurant-api -n restaurant-helm             # versions déployées
+helm rollback restaurant-api -n restaurant-helm --wait     # retour à la version précédente
+# production : plus de copies et de ressources
+helm upgrade --install restaurant-api helm/restaurant-api -f helm/restaurant-api/values-prod.yaml ...
+```
+
+| Choix | Pourquoi |
+|---|---|
+| `image.tag` vide = `appVersion` du chart, **`latest` refusé** (`fail` dans le template, vérifié en CI) | chaque déploiement reste traçable jusqu'à son commit |
+| `values-prod.yaml` | mêmes templates, valeurs différentes par environnement |
+| `preStop` de 5 s avant l'arrêt d'un pod | le Service a le temps de retirer le pod avant qu'il ne s'arrête |
+| test Helm (`templates/tests/`) | vérifie le chemin Service → pod après chaque déploiement |
+| annotations `prometheus.io/*` | Prometheus peut découvrir et collecter `/metrics` |
+| job `helm` dans la CI | lint (défaut et production), rendu, refus de `latest` à chaque pull request |
+
+Testé sur Minikube (Kubernetes 1.37, Helm 4.3) ; deux problèmes trouvés et corrigés :
+
+- **`OOMKilled` en boucle** à l'installation : depuis l'ajout du modèle ML, l'API occupe environ 160 Mi, au-dessus de la
+  limite de 128 Mi reprise de `k8s/`. Mémoire mesurée, puis limites relevées (192 Mi réservés, 384 Mi au maximum).
+- **4 requêtes en échec sur 600** pendant une mise à jour, mesurées par un pod client qui appelle le Service en continu
+  (`kubectl port-forward` ne convient pas : il reste attaché à un pod et tombe avec lui). Cause : Kubernetes retire le
+  pod du Service et l'arrête en même temps. Avec un `preStop` de 5 s : **0 échec sur 700 requêtes** pendant une mise à
+  jour suivie d'un retour arrière.
+
 ## Pile de production : API et supervision
 
 `deploy/` décrit, avec Docker Compose, le service tel qu'il tourne sur un serveur : l'API et sa supervision.
@@ -311,8 +344,9 @@ requirements-dev.txt   + outils de développement (pytest, httpx2, ruff)
 pyproject.toml         réglages de ruff et pytest
 Dockerfile             image multi-étapes, utilisateur sans privilèges, HEALTHCHECK
 Jenkinsfile            pipeline Jenkins : qualité → image → test du conteneur → scan Trivy (porte CRITICAL)
-.github/workflows/     CI : qualité (ruff, pytest) → image → publication sur Docker Hub (tag = SHA)
+.github/workflows/     CI : qualité (ruff, pytest), chart Helm → image → publication sur Docker Hub (tag = SHA)
 k8s/                   manifestes Kubernetes : namespace, Deployment, Service
+helm/restaurant-api/   chart Helm : valeurs par environnement, test de la release, latest refusé
 infra/terraform/       serveur AWS (réseau, sécurité, instance) et inventaire Ansible généré
 infra/ansible/         installation de Docker et lancement de la pile sur le serveur
 deploy/                pile Docker Compose : API, Prometheus, alertes, Grafana (tableau de bord en JSON)
@@ -327,6 +361,7 @@ requirements-ml.txt    outils ML (numpy, pandas, scikit-learn, MLflow, DVC), hor
 - [x] API FastAPI, `/health`, `/metrics`, tests
 - [x] Image Docker et pipeline GitHub Actions (lint, tests, build, publication)
 - [x] Déploiement Kubernetes (Minikube) : 3 replicas, Service, probes, mise à jour et retour arrière
+- [x] Chart Helm : valeurs par environnement, `helm test`, mise à jour sans échec mesurée, rollback
 - [x] Infrastructure as Code : Terraform (serveur) + Ansible (configuration)
 - [x] Supervision : Prometheus, Grafana, alertes
 - [x] Pipeline Jenkins avec scan de vulnérabilités de l'image (Trivy) et porte de sécurité
