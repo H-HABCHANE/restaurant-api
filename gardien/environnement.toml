@@ -9,7 +9,8 @@ delai_retour_s = 40       # temps laissé au service pour redevenir sain
 conteneur = "gardien-base"
 sondes = [
   { type = "tcp", hote = "127.0.0.1", port = 15432 },
-  { type = "commande", commande = ["pg_isready", "-U", "test"] },
+  # -h : au premier démarrage, un serveur temporaire répond sur le socket local puis s'arrête
+  { type = "commande", commande = ["pg_isready", "-h", "127.0.0.1", "-U", "test"] },
   { type = "disque", chemin = "/var/lib/postgresql", max_pourcent = 85 },
   { type = "journal", motifs = ["PANIC", "No space left on device"], depuis_s = 60 },
 ]
