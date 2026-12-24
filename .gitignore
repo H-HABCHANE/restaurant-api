@@ -2,3 +2,6 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Sorties du gardien des environnements de test
+rapports/

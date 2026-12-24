@@ -80,6 +80,24 @@ jobs:
           curl -fsS localhost:8000/modele | grep -q '"alias": *"production"'
           docker exec api id -u | grep -qv '^0$'   # l'appli ne doit pas tourner en root
 
+  # 2 bis. Le gardien bloque-t-il une campagne quand l'environnement est malade, et sait-il le réparer ?
+  gardien:
+    needs: qualite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Télécharger les images de l'environnement de test
+        run: docker compose -f gardien/env-test/compose.yml pull --quiet
+
+      - name: Provoquer 11 situations et vérifier la réaction
+        run: python -m gardien.pannes --repetitions 1 --paralleles 2 --sortie resultats-ci.json
+
   # 3. Publier l'image, seulement après fusion sur main
   publier:
     needs: image
