@@ -137,6 +137,11 @@ docker run -d --name mlflow -p 127.0.0.1:5000:5000 -v mlflow_donnees:/mlflow ghc
 - Le choix entre modèles s'est fait sur le jeu de test ; une validation croisée sur l'entraînement serait plus
   rigoureuse (le jeu de référence de la porte qualité, lui, n'a jamais servi à choisir).
 
+## Gardien des environnements de test
+
+[`gardien/`](gardien/README.md) contrôle l'environnement **avant** une campagne de tests, répare ce qui peut l'être par un
+redémarrage ciblé et limité, bloque la campagne sinon, puis alerte avec un diagnostic. Vérifié en provoquant de vraies pannes.
+
 ## Fonctionnalités
 
 | Route | Rôle |

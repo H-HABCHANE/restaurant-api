@@ -1,0 +1,147 @@
+[
+ {
+  "scenario": "environnement sain",
+  "code_attendu": 0,
+  "redemarrages_attendus": [],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 0,
+  "codes_sans_gardien": [
+   0
+  ],
+  "duree_mediane_s": 3.0
+ },
+ {
+  "scenario": "API arrêtée",
+  "code_attendu": 0,
+  "redemarrages_attendus": [
+   "api"
+  ],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 14.0
+ },
+ {
+  "scenario": "API figée (port ouvert, aucune réponse)",
+  "code_attendu": 0,
+  "redemarrages_attendus": [
+   "api"
+  ],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 16.4
+ },
+ {
+  "scenario": "base arrêtée",
+  "code_attendu": 0,
+  "redemarrages_attendus": [
+   "base"
+  ],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 7.3
+ },
+ {
+  "scenario": "API et passerelle arrêtées",
+  "code_attendu": 0,
+  "redemarrages_attendus": [
+   "api",
+   "passerelle"
+  ],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 16.1
+ },
+ {
+  "scenario": "API arrêtée pendant les tests",
+  "code_attendu": 0,
+  "redemarrages_attendus": [
+   "api"
+  ],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [],
+  "duree_mediane_s": 24.7
+ },
+ {
+  "scenario": "API qui retombe à chaque démarrage",
+  "code_attendu": 2,
+  "redemarrages_attendus": [
+   "api",
+   "api",
+   "api"
+  ],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 10.9
+ },
+ {
+  "scenario": "disque de la base plein",
+  "code_attendu": 2,
+  "redemarrages_attendus": [],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   0
+  ],
+  "duree_mediane_s": 2.5
+ },
+ {
+  "scenario": "erreur critique dans le journal",
+  "code_attendu": 2,
+  "redemarrages_attendus": [],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   0
+  ],
+  "duree_mediane_s": 2.4
+ },
+ {
+  "scenario": "service sans autorisation de redémarrage",
+  "code_attendu": 2,
+  "redemarrages_attendus": [],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 0.7
+ },
+ {
+  "scenario": "vrai échec de test",
+  "code_attendu": 1,
+  "redemarrages_attendus": [],
+  "essais": 3,
+  "conformes": 3,
+  "alertes_recues": 3,
+  "codes_sans_gardien": [
+   1
+  ],
+  "duree_mediane_s": 4.8
+ }
+]

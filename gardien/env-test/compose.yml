@@ -1,0 +1,27 @@
+# Environnement de test jetable : passerelle nginx -> API, et une base PostgreSQL.
+# Pas de « restart: always » : c'est le gardien qui décide, avec une limite. L'étiquette autorise le redémarrage.
+name: ${PREFIXE:-gardien}-test
+services:
+  base:
+    image: postgres:18-alpine
+    container_name: ${PREFIXE:-gardien}-base
+    environment: {POSTGRES_USER: test, POSTGRES_PASSWORD: test, POSTGRES_DB: test}   # valeurs de test, port local seulement
+    ports: ["127.0.0.1:${PORT_BASE:-15432}:5432"]
+    tmpfs: ["/var/lib/postgresql:size=256m"]
+    labels: {gardien.redemarrable: "oui"}
+  api:
+    image: ${API_IMAGE:-hhabchane/restaurant-api:b1c81888658096b9c38bc7fb328eefd85f94814c}
+    container_name: ${PREFIXE:-gardien}-api
+    ports: ["127.0.0.1:${PORT_API:-18000}:8000"]
+    mem_limit: 512m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck: {disable: true}          # un seul juge : le gardien
+    labels: {gardien.redemarrable: "oui"}
+  passerelle:
+    image: nginx:1.27-alpine
+    container_name: ${PREFIXE:-gardien}-passerelle
+    ports: ["127.0.0.1:${PORT_PASSERELLE:-18080}:80"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    labels: {gardien.redemarrable: "oui"}

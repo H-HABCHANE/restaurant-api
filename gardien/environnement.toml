@@ -1,0 +1,39 @@
+# Description de l'environnement de test : ce qu'on contrôle, et ce que le gardien a le droit de réparer.
+[remediation]
+essais_max = 3            # après 3 redémarrages d'un même service dans la fenêtre : on arrête et on alerte
+fenetre_s = 1800
+attente_s = [1, 2, 4]     # pause avant de recontrôler, de plus en plus longue
+delai_retour_s = 40       # temps laissé au service pour redevenir sain
+
+[services.base]
+conteneur = "gardien-base"
+sondes = [
+  { type = "tcp", hote = "127.0.0.1", port = 15432 },
+  # -h : au premier démarrage, un serveur temporaire répond sur le socket local puis s'arrête
+  { type = "commande", commande = ["pg_isready", "-h", "127.0.0.1", "-U", "test"] },
+  { type = "disque", chemin = "/var/lib/postgresql", max_pourcent = 85 },
+  { type = "journal", motifs = ["PANIC", "No space left on device"], depuis_s = 60 },
+]
+
+[services.api]
+conteneur = "gardien-api"
+sondes = [
+  { type = "http", url = "http://127.0.0.1:18000/health", contient = "ok" },
+  { type = "memoire", max_pourcent = 90 },
+  { type = "journal", motifs = ["MemoryError", "Traceback"], depuis_s = 60 },
+]
+
+[services.passerelle]
+conteneur = "gardien-passerelle"
+depend_de = ["api"]       # si l'API est en panne, c'est elle qu'on répare, pas la passerelle
+sondes = [
+  { type = "tcp", hote = "127.0.0.1", port = 18080 },
+  { type = "http", url = "http://127.0.0.1:18080/plats", contient = "Couscous" },
+]
+
+[machine]
+sondes = [
+  { type = "dns", nom = "localhost" },
+  { type = "charge", max_par_coeur = 4.0 },
+  { type = "memoire_machine", min_libre_mo = 300 },
+]
