@@ -1,0 +1,31 @@
+groups:
+  - name: services
+    rules:
+      - alert: ServiceEnErreur
+        expr: |
+          sum by (namespace, service) (rate(http_requests_total{code=~"5.."}[30s]))
+            / sum by (namespace, service) (rate(http_requests_total{route!~"/health|/metrics"}[30s])) > 0.05
+        for: 5s
+        labels: {gravite: critique}
+        annotations: {resume: "{{ $labels.service }} : plus de 5 % d'erreurs"}
+      - alert: ServiceLent
+        expr: |
+          histogram_quantile(0.95, sum by (namespace, service, le)
+            (rate(http_request_duration_seconds_bucket{route!~"/health|/metrics|inconnue"}[30s]))) > 0.5
+        for: 10s
+        labels: {gravite: attention}
+        annotations: {resume: "{{ $labels.service }} : 5 % des requêtes dépassent 0,5 s"}
+  - name: cluster
+    rules:
+      - alert: PodNeDemarrePas
+        expr: |
+          max_over_time(kube_pod_container_status_waiting_reason{namespace!~"kube-.*|supervision",
+            reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError"}[1m]) == 1
+        labels: {gravite: critique}
+        annotations: {resume: "{{ $labels.pod }} : {{ $labels.reason }}"}
+      - alert: MemoireDepassee
+        expr: |
+          (kube_pod_container_status_last_terminated_reason{reason="OOMKilled", namespace!~"kube-.*|supervision"} == 1)
+            and on (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[1m]) > 0)
+        labels: {gravite: critique}
+        annotations: {resume: "{{ $labels.pod }} : tué, mémoire dépassée"}

@@ -1,0 +1,212 @@
+# Pile de supervision de démonstration : une seule copie de chaque outil, données perdues à l'arrêt.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: prometheus, namespace: supervision}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: prometheus}
+  template:
+    metadata:
+      labels: {app: prometheus}
+    spec:
+      serviceAccountName: lecteur
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.17.0
+          args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=1d"]
+          ports:
+            - {containerPort: 9090}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: conf, mountPath: /etc/prometheus/prometheus.yml, subPath: prometheus.yml}
+            - {name: conf, mountPath: /etc/prometheus/alertes.yml, subPath: alertes.yml}
+      volumes:
+        - name: conf
+          configMap: {name: supervision-conf}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: prometheus, namespace: supervision}
+spec:
+  selector: {app: prometheus}
+  ports:
+    - {name: p9090, port: 9090}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: etat-du-cluster, namespace: supervision}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: etat-du-cluster}
+  template:
+    metadata:
+      labels: {app: etat-du-cluster}
+    spec:
+      serviceAccountName: lecteur
+      containers:
+        - name: etat-du-cluster
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0
+          args: ["--resources=pods,deployments"]
+          ports:
+            - {containerPort: 8080}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: etat-du-cluster, namespace: supervision}
+spec:
+  selector: {app: etat-du-cluster}
+  ports:
+    - {name: p8080, port: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: jaeger, namespace: supervision}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: jaeger}
+  template:
+    metadata:
+      labels: {app: jaeger}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: jaeger
+          image: jaegertracing/jaeger:2.23.0
+          ports:
+            - {containerPort: 16686}
+            - {containerPort: 4318}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: jaeger, namespace: supervision}
+spec:
+  selector: {app: jaeger}
+  ports:
+    - {name: p16686, port: 16686}
+    - {name: p4318, port: 4318}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: loki, namespace: supervision}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: loki}
+  template:
+    metadata:
+      labels: {app: loki}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 10001}
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.11
+          args: ["-config.file=/etc/loki/loki.yml"]
+          ports:
+            - {containerPort: 3100}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 768Mi}
+          volumeMounts:
+            - {name: conf, mountPath: /etc/loki/loki.yml, subPath: loki.yml}
+            - {name: donnees, mountPath: /loki}
+      volumes:
+        - name: conf
+          configMap: {name: supervision-conf}
+        - {name: donnees, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: loki, namespace: supervision}
+spec:
+  selector: {app: loki}
+  ports:
+    - {name: p3100, port: 3100}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: collecteur, namespace: supervision}
+spec:
+  selector:
+    matchLabels: {app: collecteur}
+  template:
+    metadata:
+      labels: {app: collecteur}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsUser: 0}   # les journaux du nœud ne sont lisibles que par root
+      containers:
+        - name: collecteur
+          image: otel/opentelemetry-collector-contrib:0.167.0
+          args: ["--config=/etc/collecteur.yml"]
+          ports:
+            - {containerPort: 4318}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: conf, mountPath: /etc/collecteur.yml, subPath: collecteur.yml}
+            - {name: journaux, mountPath: /var/log/pods, readOnly: true}
+      volumes:
+        - name: conf
+          configMap: {name: supervision-conf}
+        - {name: journaux, hostPath: {path: /var/log/pods}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: collecteur, namespace: supervision}
+spec:
+  selector: {app: collecteur}
+  ports:
+    - {name: p4318, port: 4318}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: grafana, namespace: supervision}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: grafana}
+  template:
+    metadata:
+      labels: {app: grafana}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.2.4
+          env:   # accès local par port-forward seulement
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+          ports:
+            - {containerPort: 3000}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: conf, mountPath: /etc/grafana/provisioning/datasources/sources.yml, subPath: sources.yml}
+            - {name: conf, mountPath: /etc/grafana/provisioning/dashboards/tableaux.yml, subPath: tableaux.yml}
+            - {name: conf, mountPath: /var/lib/grafana/dashboards/microservices.json, subPath: microservices.json}
+      volumes:
+        - name: conf
+          configMap: {name: supervision-conf}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: grafana, namespace: supervision}
+spec:
+  selector: {app: grafana}
+  ports:
+    - {name: p3000, port: 3000}

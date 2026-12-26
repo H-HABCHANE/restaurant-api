@@ -6,3 +6,7 @@ scikit-learn==1.9.1
 skops==0.16.0
 pandas==3.1.1
 numpy==2.5.5
+# Traces (coupées par défaut, voir app/telemetrie.py)
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2
+opentelemetry-instrumentation-fastapi==0.67b2

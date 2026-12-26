@@ -11,7 +11,10 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
+from app import telemetrie
+
 app = FastAPI(title="restaurant-api", version="0.1.0")
+telemetrie.activer(app)  # sans effet tant que OTEL_EXPORTER_OTLP_ENDPOINT n'est pas défini
 
 PLATS = {
     1: {"id": 1, "nom": "Couscous", "prix": 14.5},

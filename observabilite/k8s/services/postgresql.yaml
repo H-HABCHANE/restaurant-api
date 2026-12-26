@@ -1,0 +1,53 @@
+# Base de démonstration : données jetables, mot de passe sans valeur, jamais exposée hors du cluster.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgresql-init
+data:
+  stock.sql: |
+    CREATE TABLE stock (plat_id int PRIMARY KEY, quantite int NOT NULL);
+    INSERT INTO stock VALUES (1, 1000), (2, 1000), (3, 1000);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgresql
+  labels: {app: postgresql}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: postgresql}
+  template:
+    metadata:
+      labels: {app: postgresql}
+    spec:
+      terminationGracePeriodSeconds: 5
+      containers:
+        - name: postgresql
+          image: postgres:18-alpine
+          env:
+            - {name: POSTGRES_USER, value: stock}
+            - {name: POSTGRES_PASSWORD, value: stock}
+          ports:
+            - {name: sql, containerPort: 5432}
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, stock]}
+            periodSeconds: 3
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap: {name: postgresql-init}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgresql
+spec:
+  selector: {app: postgresql}
+  ports:
+    - {name: sql, port: 5432, targetPort: sql}
