@@ -1,0 +1,31 @@
+# Traces : reçues en OTLP, envoyées à Jaeger. Journaux : lus sur le nœud, envoyés à Loki.
+receivers:
+  otlp:
+    protocols:
+      http: {endpoint: 0.0.0.0:4318}
+  file_log:
+    include: [/var/log/pods/*/*/*.log]
+    exclude: [/var/log/pods/kube-system_*/*/*.log, /var/log/pods/supervision_*/*/*.log]
+    include_file_path: true
+    start_at: end
+    poll_interval: 500ms
+    operators:
+      - {type: container}
+      - type: json_parser
+        if: 'body matches "^\\{"'
+        parse_from: body
+        parse_to: attributes
+processors:
+  batch: {timeout: 1s}
+  transform:
+    log_statements:
+      - context: resource
+        statements:
+          - set(attributes["service.name"], attributes["k8s.container.name"])
+exporters:
+  otlp_http/jaeger: {endpoint: "http://jaeger:4318"}
+  otlp_http/loki: {endpoint: "http://loki:3100/otlp"}
+service:
+  pipelines:
+    traces: {receivers: [otlp], processors: [batch], exporters: [otlp_http/jaeger]}
+    logs: {receivers: [file_log], processors: [transform, batch], exporters: [otlp_http/loki]}

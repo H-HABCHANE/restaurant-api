@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: supervision
+---
+# Lecture seule sur le cluster : trouver les pods à mesurer et lire leur état.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: lecteur, namespace: supervision}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: supervision-lecture}
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes, services, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, replicasets]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: supervision-lecture}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: supervision-lecture}
+subjects:
+  - {kind: ServiceAccount, name: lecteur, namespace: supervision}

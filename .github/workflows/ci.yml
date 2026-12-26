@@ -98,6 +98,30 @@ jobs:
       - name: Provoquer 11 situations et vérifier la réaction
         run: python -m gardien.pannes --repetitions 1 --paralleles 2 --sortie resultats-ci.json
 
+  # 2 ter. Les réglages de supervision sont-ils valides pour chaque outil ? Les services se construisent-ils ?
+  observabilite:
+    needs: qualite
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Alertes, collecteur et Loki relus par leurs propres outils
+        working-directory: observabilite/k8s/supervision
+        run: |
+          image() { grep -oE "$1:[^ ]+" outils.yaml | head -1; }
+          docker run --rm -v "$PWD:/c:ro" --entrypoint promtool "$(image prom/prometheus)" check rules /c/alertes.yml
+          docker run --rm -v "$PWD:/c:ro" "$(image otel/opentelemetry-collector-contrib)" validate --config=/c/collecteur.yml
+          docker run --rm -v "$PWD:/c:ro" "$(image grafana/loki)" -config.file=/c/loki.yml -verify-config
+
+      - name: Manifestes Kubernetes
+        run: |
+          kubectl kustomize observabilite/k8s/supervision > /dev/null
+          kubectl kustomize observabilite/k8s/services > /dev/null
+
+      - name: Image des services
+        run: docker build -f observabilite/services/Dockerfile -t restaurant-services:test .
+
   # 3. Publier l'image, seulement après fusion sur main
   publier:
     needs: image

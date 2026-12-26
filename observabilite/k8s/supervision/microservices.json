@@ -1,0 +1,257 @@
+{
+ "uid": "microservices",
+ "title": "Microservices : santé et diagnostic",
+ "schemaVersion": 41,
+ "refresh": "5s",
+ "time": {
+  "from": "now-15m",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "espace",
+    "type": "query",
+    "datasource": {
+     "uid": "prometheus",
+     "type": "prometheus"
+    },
+    "query": "label_values(http_requests_total, namespace)",
+    "refresh": 2
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "title": "Requêtes par seconde",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "uid": "prometheus",
+    "type": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (service) (rate(http_requests_total{namespace=\"$espace\",route!~\"/health|/metrics\"}[1m]))",
+     "legendFormat": "{{service}}",
+     "datasource": {
+      "uid": "prometheus",
+      "type": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 2,
+   "title": "Part d'erreurs",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 8,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "uid": "prometheus",
+    "type": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (service) (rate(http_requests_total{namespace=\"$espace\",code=~\"5..\"}[1m])) / sum by (service) (rate(http_requests_total{namespace=\"$espace\",route!~\"/health|/metrics\"}[1m]))",
+     "legendFormat": "{{service}}",
+     "datasource": {
+      "uid": "prometheus",
+      "type": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 3,
+   "title": "Latence : 95 % des requêtes sous",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 16,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "datasource": {
+    "uid": "prometheus",
+    "type": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{namespace=\"$espace\",route!~\"/health|/metrics|inconnue\"}[1m])))",
+     "legendFormat": "{{service}}",
+     "datasource": {
+      "uid": "prometheus",
+      "type": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 4,
+   "title": "Pods prêts",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 8,
+    "h": 6
+   },
+   "datasource": {
+    "uid": "prometheus",
+    "type": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (deployment) (kube_deployment_status_replicas_ready{namespace=\"$espace\"})",
+     "legendFormat": "{{deployment}}",
+     "datasource": {
+      "uid": "prometheus",
+      "type": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 5,
+   "title": "Redémarrages (10 min)",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 8,
+    "y": 8,
+    "w": 8,
+    "h": 6
+   },
+   "datasource": {
+    "uid": "prometheus",
+    "type": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (container) (increase(kube_pod_container_status_restarts_total{namespace=\"$espace\"}[10m]))",
+     "legendFormat": "{{container}}",
+     "datasource": {
+      "uid": "prometheus",
+      "type": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 6,
+   "title": "Alertes actives",
+   "type": "timeseries",
+   "gridPos": {
+    "x": 16,
+    "y": 8,
+    "w": 8,
+    "h": 6
+   },
+   "datasource": {
+    "uid": "prometheus",
+    "type": "prometheus"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum by (alertname, service) (ALERTS{namespace=\"$espace\",alertstate=\"firing\"})",
+     "legendFormat": "{{alertname}} {{service}}",
+     "datasource": {
+      "uid": "prometheus",
+      "type": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 7,
+   "title": "Journaux d'erreur (cliquer sur trace_id ouvre la trace)",
+   "type": "logs",
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 24,
+    "h": 10
+   },
+   "datasource": {
+    "uid": "loki",
+    "type": "loki"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "{k8s_namespace_name=\"$espace\"} | niveau=\"ERROR\"",
+     "legendFormat": "",
+     "datasource": {
+      "uid": "loki",
+      "type": "loki"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "options": {}
+  }
+ ]
+}

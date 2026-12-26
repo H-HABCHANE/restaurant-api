@@ -1,0 +1,528 @@
+[
+ {
+  "panne": "stock_memoire",
+  "essai": 0,
+  "cause": "stock",
+  "detection_s": {
+   "kubernetes": 4.2,
+   "supervision": 10.3
+  },
+  "alertes": [
+   "MemoireDepassee",
+   "ServiceEnErreur"
+  ],
+  "etat": {
+   "pods_malades": {
+    "stock": 2
+   },
+   "sans_pod": [],
+   "journaux": {
+    "commandes": 19,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {
+    "stock": 2
+   },
+   "erreurs": {
+    "commandes": 0.17431192660550457
+   },
+   "p95": {
+    "commandes": 0.2302272727272728,
+    "restaurant-api": 0.02999999999999996,
+    "stock": 0.11500359999999876
+   }
+  },
+  "traces": {
+   "composant": "stock",
+   "voix": 19,
+   "traces": 19,
+   "pod": null
+  },
+  "nb_traces": 109,
+  "diagnostic": {
+   "kubernetes": "stock",
+   "metriques": "stock",
+   "complet": "stock"
+  },
+  "journaux_relies": [
+   10,
+   10
+  ]
+ },
+ {
+  "panne": "stock_lent",
+  "essai": 0,
+  "cause": "stock",
+  "detection_s": {
+   "kubernetes": null,
+   "supervision": 16.6
+  },
+  "alertes": [
+   "ServiceLent"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [],
+   "journaux": {
+    "commandes": 0,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 0.0
+   },
+   "p95": {
+    "commandes": 0.9784274193548387,
+    "restaurant-api": 0.04437499999999996,
+    "stock": 0.9474999999999999
+   }
+  },
+  "traces": {
+   "composant": "stock",
+   "voix": 140,
+   "traces": 140,
+   "pod": null
+  },
+  "nb_traces": 140,
+  "diagnostic": {
+   "kubernetes": null,
+   "metriques": "stock",
+   "complet": "stock"
+  },
+  "journaux_relies": [
+   0,
+   10
+  ]
+ },
+ {
+  "panne": "api_image_absente",
+  "essai": 0,
+  "cause": "restaurant-api",
+  "detection_s": {
+   "kubernetes": 3.6,
+   "supervision": 6.7
+  },
+  "alertes": [
+   "PodNeDemarrePas"
+  ],
+  "etat": {
+   "pods_malades": {
+    "restaurant-api": 1
+   },
+   "sans_pod": [],
+   "journaux": {
+    "commandes": 0,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {
+    "restaurant-api": 1
+   },
+   "erreurs": {
+    "commandes": 0.0
+   },
+   "p95": {
+    "commandes": 0.17725000000000002,
+    "restaurant-api": 0.032638888888888905,
+    "stock": 0.06609375
+   }
+  },
+  "traces": null,
+  "nb_traces": 95,
+  "diagnostic": {
+   "kubernetes": "restaurant-api",
+   "metriques": "restaurant-api",
+   "complet": "restaurant-api"
+  }
+ },
+ {
+  "panne": "base_arretee",
+  "essai": 0,
+  "cause": "postgresql",
+  "detection_s": {
+   "kubernetes": 0.4,
+   "supervision": 12.4
+  },
+  "alertes": [
+   "ServiceEnErreur"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [
+    "postgresql"
+   ],
+   "journaux": {
+    "commandes": 96,
+    "restaurant-api": 0,
+    "stock": 96
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 1.0,
+    "stock": 0.9615883638350178
+   },
+   "p95": {
+    "commandes": 2.361538461538461,
+    "restaurant-api": 0.03312499999999998,
+    "stock": 2.351595744680851
+   }
+  },
+  "traces": {
+   "composant": "postgresql",
+   "voix": 100,
+   "traces": 100,
+   "pod": null
+  },
+  "nb_traces": 101,
+  "diagnostic": {
+   "kubernetes": "postgresql",
+   "metriques": "stock",
+   "complet": "postgresql"
+  },
+  "journaux_relies": [
+   10,
+   10
+  ]
+ },
+ {
+  "panne": "temoin",
+  "essai": 0,
+  "cause": null,
+  "detection_s": {
+   "kubernetes": null,
+   "supervision": null
+  },
+  "alertes": [],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [],
+   "journaux": {
+    "commandes": 0,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 0.0
+   },
+   "p95": {
+    "commandes": 0.1797727272727272,
+    "stock": 0.06053571428571424,
+    "restaurant-api": 0.024661290322580645
+   }
+  },
+  "traces": null,
+  "nb_traces": 122,
+  "diagnostic": {
+   "kubernetes": null,
+   "metriques": null,
+   "complet": null
+  }
+ },
+ {
+  "panne": "commandes_en_erreur",
+  "essai": 0,
+  "cause": "commandes",
+  "detection_s": {
+   "kubernetes": null,
+   "supervision": 20.5
+  },
+  "alertes": [
+   "ServiceEnErreur"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [],
+   "journaux": {
+    "commandes": 111,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 0.5247524752475248
+   },
+   "p95": {
+    "commandes": 0.12999999999999978,
+    "restaurant-api": 0.02386,
+    "stock": 0.04664473684210527
+   }
+  },
+  "traces": {
+   "composant": "commandes",
+   "voix": 64,
+   "traces": 64,
+   "pod": null
+  },
+  "nb_traces": 121,
+  "diagnostic": {
+   "kubernetes": "commandes",
+   "metriques": "commandes",
+   "complet": "commandes"
+  },
+  "journaux_relies": [
+   10,
+   10
+  ]
+ },
+ {
+  "panne": "commandes_mal_reglees",
+  "essai": 0,
+  "cause": "commandes",
+  "detection_s": {
+   "kubernetes": 6.9,
+   "supervision": 12.9
+  },
+  "alertes": [
+   "PodNeDemarrePas"
+  ],
+  "etat": {
+   "pods_malades": {
+    "commandes": 1
+   },
+   "sans_pod": [],
+   "journaux": {
+    "commandes": 0,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {
+    "commandes": 1
+   },
+   "erreurs": {
+    "commandes": 0.0
+   },
+   "p95": {
+    "restaurant-api": 0.037890625,
+    "commandes": 0.2058333333333332,
+    "stock": 0.07333333333333333
+   }
+  },
+  "traces": null,
+  "nb_traces": 109,
+  "diagnostic": {
+   "kubernetes": "commandes",
+   "metriques": "commandes",
+   "complet": "commandes"
+  }
+ },
+ {
+  "panne": "stock_mal_relie",
+  "essai": 0,
+  "cause": "stock",
+  "detection_s": {
+   "kubernetes": 0.5,
+   "supervision": 39.7
+  },
+  "alertes": [
+   "ServiceEnErreur"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [
+    "stock"
+   ],
+   "journaux": {
+    "commandes": 11,
+    "postgresql": 0,
+    "restaurant-api": 0,
+    "stock": 0
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 0.07777777777777778
+   },
+   "p95": {
+    "commandes": 0.2144736842105263,
+    "restaurant-api": 0.045,
+    "stock": 0.06515624999999999
+   }
+  },
+  "traces": {
+   "composant": "stock",
+   "voix": 8,
+   "traces": 8,
+   "pod": null
+  },
+  "nb_traces": 113,
+  "diagnostic": {
+   "kubernetes": "stock",
+   "metriques": "commandes",
+   "complet": "stock"
+  },
+  "journaux_relies": [
+   8,
+   8
+  ]
+ },
+ {
+  "panne": "api_sans_cpu",
+  "essai": 0,
+  "cause": "restaurant-api",
+  "detection_s": {
+   "kubernetes": 20.2,
+   "supervision": 17.0
+  },
+  "alertes": [
+   "ServiceEnErreur",
+   "ServiceLent"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [],
+   "journaux": {
+    "restaurant-api": 87
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 0.8571428571428572
+   },
+   "p95": {
+    "commandes": 4.936666666666666,
+    "stock": 0.04708333333333334,
+    "restaurant-api": 4.714999999999998
+   }
+  },
+  "traces": {
+   "composant": "restaurant-api",
+   "voix": 96,
+   "traces": 96,
+   "pod": null
+  },
+  "pod_vise": null,
+  "nb_traces": 101,
+  "diagnostic": {
+   "kubernetes": "restaurant-api",
+   "metriques": "commandes",
+   "complet": "restaurant-api"
+  },
+  "journaux_relies": [
+   10,
+   10
+  ]
+ },
+ {
+  "panne": "stock_un_pod_en_erreur",
+  "essai": 0,
+  "cause": "stock",
+  "detection_s": {
+   "kubernetes": null,
+   "supervision": 10.3
+  },
+  "alertes": [
+   "ServiceEnErreur"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [],
+   "journaux": {
+    "stock": 282
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 0.8256880733944953,
+    "stock": 0.8288288288288288
+   },
+   "p95": {
+    "restaurant-api": 0.03986842105263154,
+    "commandes": 0.13321428571428584,
+    "stock": 0.06312499999999999
+   }
+  },
+  "traces": {
+   "composant": "stock",
+   "voix": 101,
+   "traces": 101,
+   "pod": "stock-649467cb47-gkb69"
+  },
+  "pod_vise": "stock-649467cb47-gkb69",
+  "nb_traces": 124,
+  "diagnostic": {
+   "kubernetes": "stock",
+   "metriques": "stock",
+   "complet": "stock"
+  },
+  "journaux_relies": [
+   10,
+   10
+  ]
+ },
+ {
+  "panne": "base_verrouillee",
+  "essai": 0,
+  "cause": "postgresql",
+  "detection_s": {
+   "kubernetes": null,
+   "supervision": 16.4
+  },
+  "alertes": [
+   "ServiceEnErreur",
+   "ServiceLent"
+  ],
+  "etat": {
+   "pods_malades": {},
+   "sans_pod": [],
+   "journaux": {
+    "stock": 330,
+    "postgresql": 165
+   }
+  },
+  "metriques": {
+   "pods_malades": {},
+   "erreurs": {
+    "commandes": 1.0,
+    "stock": 1.0
+   },
+   "p95": {
+    "commandes": 2.425,
+    "stock": 2.425,
+    "restaurant-api": 0.025714285714285717
+   }
+  },
+  "traces": {
+   "composant": "postgresql",
+   "voix": 95,
+   "traces": 95,
+   "pod": null
+  },
+  "pod_vise": null,
+  "nb_traces": 95,
+  "diagnostic": {
+   "kubernetes": "postgresql",
+   "metriques": "stock",
+   "complet": "postgresql"
+  },
+  "journaux_relies": [
+   10,
+   10
+  ]
+ }
+]

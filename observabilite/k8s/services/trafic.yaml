@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trafic
+  labels: {app: trafic}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: trafic}
+  template:
+    metadata:
+      labels: {app: trafic}
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: trafic
+          image: restaurant-services:etude
+          imagePullPolicy: IfNotPresent
+          command: ["python", "trafic.py"]
+          env:
+            - {name: URL_COMMANDES, value: "http://commandes/commandes"}
+            - {name: DEBIT, value: "4"}
+          resources:
+            requests: {cpu: 20m, memory: 48Mi}
+            limits: {memory: 128Mi}

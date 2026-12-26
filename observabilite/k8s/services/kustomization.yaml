@@ -1,0 +1,1 @@
+resources: [postgresql.yaml, stock.yaml, restaurant-api.yaml, commandes.yaml, trafic.yaml]
