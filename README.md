@@ -142,6 +142,13 @@ docker run -d --name mlflow -p 127.0.0.1:5000:5000 -v mlflow_donnees:/mlflow ghc
 [`gardien/`](gardien/README.md) contrôle l'environnement **avant** une campagne de tests, répare ce qui peut l'être par un
 redémarrage ciblé et limité, bloque la campagne sinon, puis alerte avec un diagnostic. Vérifié en provoquant de vraies pannes.
 
+## Observabilité des microservices
+
+[`observabilite/`](observabilite/README.md) suit une commande à travers trois services et PostgreSQL sur Kubernetes : traces
+(OpenTelemetry, Jaeger), journaux centralisés (Loki), alertes (Prometheus) et tableau de bord (Grafana). Sur 30 pannes
+provoquées, une alerte se déclenche dans 28 cas et les traces désignent 28 fois le bon composant, contre 16 avec les
+métriques seules.
+
 ## Fonctionnalités
 
 | Route | Rôle |
