@@ -1,0 +1,23 @@
+# Lancé par « helm test » : un pod client appelle /health à travers le Service
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "restaurant-api.fullname" . }}-test-health
+  labels:
+    {{- include "restaurant-api.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+  containers:
+    - name: curl
+      image: curlimages/curl:8.11.1
+      args: ["-fsS", "http://{{ include "restaurant-api.fullname" . }}:{{ .Values.service.port }}{{ .Values.probes.path }}"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]

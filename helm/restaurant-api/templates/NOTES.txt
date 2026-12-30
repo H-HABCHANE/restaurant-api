@@ -1,0 +1,11 @@
+restaurant-api {{ include "restaurant-api.tag" . | trunc 7 }} déployée dans le namespace {{ .Release.Namespace }} ({{ .Values.replicaCount }} réplicas).
+
+Suivre la mise à jour :
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "restaurant-api.fullname" . }}
+
+Accéder à l'API depuis le PC :
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "restaurant-api.fullname" . }} 8080:{{ .Values.service.port }}
+  curl localhost:8080/health
+
+Tester la release : helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+Revenir à la version précédente : helm rollback {{ .Release.Name }} -n {{ .Release.Namespace }}

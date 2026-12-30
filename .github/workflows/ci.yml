@@ -42,6 +42,30 @@ jobs:
       - name: Porte qualité du modèle
         run: python ml/porte_qualite.py --seuil 1.6
 
+  # 1 bis. Le chart Helm est-il valide et sûr ?
+  helm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v4
+
+      - name: Lint du chart (valeurs par défaut et production)
+        run: |
+          helm lint helm/restaurant-api
+          helm lint helm/restaurant-api -f helm/restaurant-api/values-prod.yaml
+
+      - name: Rendu des manifestes
+        run: helm template restaurant-api helm/restaurant-api
+
+      - name: Le tag « latest » doit être refusé
+        run: |
+          if helm template x helm/restaurant-api --set image.tag=latest >/dev/null 2>&1; then
+            echo "::error::Le chart accepte image.tag=latest"
+            exit 1
+          fi
+
   # 2. L'image démarre-t-elle et répond-elle comme un vrai service ?
   image:
     needs: qualite

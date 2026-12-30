@@ -1,0 +1,10 @@
+# Surcharge pour un environnement de production : plus de copies et de ressources.
+# helm upgrade --install restaurant-api helm/restaurant-api -f helm/restaurant-api/values-prod.yaml
+replicaCount: 4
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
